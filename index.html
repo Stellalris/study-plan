@@ -1,0 +1,359 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学习计划 · Study Plan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"DM Sans"', 'system-ui', 'sans-serif'], display: ['"Outfit"', 'system-ui', 'sans-serif'] },
+          colors: { brand: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0ea5e9', 600: '#0284c7' } },
+          boxShadow: { glass: '0 8px 32px rgba(14,165,233,.08),0 2px 8px rgba(0,0,0,.05)' },
+        },
+      },
+    };
+  </script>
+  <style>
+    .glass-panel { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .task-row, .course-card { transition: transform .2s ease; }
+    .task-row:hover { transform: translateX(4px); }
+    .course-card:hover { transform: translateY(-2px); }
+    #pomoProgress { transition: stroke-dashoffset .35s ease; }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } #pomoProgress { transition: none; } }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-brand-50/40 to-indigo-50/80 font-sans text-slate-800 antialiased">
+  <div class="pointer-events-none fixed inset-0 overflow-hidden">
+    <div class="absolute -left-32 top-20 h-96 w-96 rounded-full bg-sky-300/20 blur-3xl"></div>
+    <div class="absolute -right-20 bottom-32 h-80 w-80 rounded-full bg-violet-300/25 blur-3xl"></div>
+  </div>
+
+  <main class="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <header class="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="mb-1 text-sm font-medium uppercase tracking-wider text-brand-600">Study Planner</p>
+        <h1 class="font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"><i class="fa-solid fa-graduation-cap mr-2 text-brand-500"></i>学习计划</h1>
+        <p class="mt-2 max-w-xl text-slate-600">任务、课程安排、打卡、番茄钟、进度可视化一体化管理。</p>
+      </div>
+      <button id="btnOpenModal" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-500/30 hover:bg-brand-700">
+        <i class="fa-solid fa-plus"></i> 新建任务
+      </button>
+    </header>
+
+    <div class="grid gap-8 lg:grid-cols-12">
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-12">
+        <div class="flex flex-col items-stretch gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-col items-center gap-3 sm:flex-row sm:gap-8">
+            <div class="relative h-44 w-44 shrink-0">
+              <svg class="h-full w-full -rotate-90 text-slate-200" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="8" />
+                <circle id="pomoProgress" cx="60" cy="60" r="52" fill="none" stroke="url(#pomoGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.726" stroke-dashoffset="0" />
+                <defs><linearGradient id="pomoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9" /><stop offset="100%" stop-color="#8b5cf6" /></linearGradient></defs>
+              </svg>
+              <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span id="pomoModeLabel" class="text-xs font-semibold uppercase tracking-wider text-brand-600">专注</span>
+                <span id="pomoDisplay" class="font-display text-5xl font-bold tabular-nums tracking-tight text-slate-900">25:00</span>
+              </div>
+            </div>
+            <p class="max-w-xs text-center text-sm text-slate-600 sm:text-left">开始后可暂停/继续，支持专注、短休、长休模式。</p>
+          </div>
+          <div class="flex w-full max-w-md flex-col gap-4">
+            <div class="flex flex-wrap gap-2">
+              <button data-pomo-mode="work" class="pomo-mode-btn rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white">专注</button>
+              <button data-pomo-mode="short" class="pomo-mode-btn rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700">短休</button>
+              <button data-pomo-mode="long" class="pomo-mode-btn rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700">长休</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs sm:text-sm">
+              <label class="rounded-lg border border-slate-200 bg-slate-50/80 p-2"><span class="text-slate-500">专注(分)</span><input id="pomoWorkMin" type="number" min="1" max="180" value="25" class="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 outline-none focus:ring-2 focus:ring-brand-200" /></label>
+              <label class="rounded-lg border border-slate-200 bg-slate-50/80 p-2"><span class="text-slate-500">短休(分)</span><input id="pomoShortMin" type="number" min="1" max="60" value="5" class="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 outline-none focus:ring-2 focus:ring-brand-200" /></label>
+              <label class="rounded-lg border border-slate-200 bg-slate-50/80 p-2"><span class="text-slate-500">长休(分)</span><input id="pomoLongMin" type="number" min="1" max="60" value="15" class="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 outline-none focus:ring-2 focus:ring-brand-200" /></label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="pomoToggle" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"><i id="pomoToggleIcon" class="fa-solid fa-play"></i><span id="pomoToggleText">开始</span></button>
+              <button id="pomoReset" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-rotate-left"></i>重置</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 课程安排在任务列表前面 -->
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-12">
+        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="font-display text-lg font-semibold text-slate-900"><i class="fa-solid fa-book-open-reader mr-2 text-violet-500"></i>课程安排</h2>
+            <p class="mt-1 text-sm text-slate-600">按周排课并打卡；打卡后会自动出现在任务列表。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="courseWeekPrev" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-violet-50"><i class="fa-solid fa-chevron-left text-sm"></i></button>
+            <span id="courseWeekLabel" class="min-w-[220px] rounded-lg border border-violet-100 bg-violet-50/80 px-3 py-2 text-center text-sm font-semibold text-violet-900"></span>
+            <button id="courseWeekNext" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-violet-50"><i class="fa-solid fa-chevron-right text-sm"></i></button>
+            <button id="courseWeekThis" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-800 hover:bg-violet-100">本周</button>
+          </div>
+        </div>
+        <div id="courseWeekGrid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7"></div>
+      </section>
+
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-5">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="font-display text-lg font-semibold text-slate-900"><i class="fa-solid fa-list-check mr-2 text-brand-500"></i>任务列表</h2>
+          <span id="taskCountBadge" class="rounded-full bg-brand-100 px-3 py-0.5 text-xs font-medium text-brand-800">0 项</span>
+        </div>
+        <div class="mb-4 flex flex-wrap gap-2">
+          <button data-filter="all" class="filter-btn rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white">全部</button>
+          <button data-filter="pending" class="filter-btn rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200">待完成</button>
+          <button data-filter="done" class="filter-btn rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200">已完成</button>
+        </div>
+        <ul id="taskList" class="max-h-[min(420px,55vh)] space-y-2 overflow-y-auto pr-1"></ul>
+        <p id="emptyHint" class="hidden py-12 text-center text-sm text-slate-500"><i class="fa-regular fa-clipboard mb-2 block text-3xl text-slate-300"></i>暂无任务，点击「新建任务」开始规划</p>
+      </section>
+
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-7">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-display text-lg font-semibold text-slate-900"><i class="fa-regular fa-calendar-days mr-2 text-brand-500"></i>日历视图</h2>
+          <div class="flex items-center gap-2">
+            <button id="calPrev" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-chevron-left text-sm"></i></button>
+            <span id="calTitle" class="min-w-[140px] text-center text-sm font-semibold text-slate-800"></span>
+            <button id="calNext" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-chevron-right text-sm"></i></button>
+            <button id="calToday" class="rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-100">今天</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-500 sm:gap-2 sm:text-sm"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div>
+        <div id="calendarGrid" class="mt-2 grid grid-cols-7 gap-1 sm:gap-2"></div>
+        <p id="selectedDateHint" class="mt-4 text-sm text-slate-600"></p>
+      </section>
+
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-6">
+        <h2 class="mb-4 font-display text-lg font-semibold text-slate-900"><i class="fa-solid fa-chart-pie mr-2 text-brand-500"></i>完成度分布</h2>
+        <div class="relative mx-auto h-64 max-w-sm"><canvas id="chartDoughnut"></canvas></div>
+      </section>
+      <section class="glass-panel rounded-2xl border border-white/60 bg-white/70 p-6 shadow-glass lg:col-span-6">
+        <h2 class="mb-4 font-display text-lg font-semibold text-slate-900"><i class="fa-solid fa-chart-column mr-2 text-brand-500"></i>近 7 日学习时长（分钟）</h2>
+        <div class="relative h-64 w-full"><canvas id="chartBar"></canvas></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="modalBackdrop" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+    <div id="modalPanel" class="w-full max-w-md scale-95 rounded-2xl border border-white/80 bg-white p-6 shadow-2xl transition-all duration-300">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-display text-lg font-semibold text-slate-900">新建任务</h3>
+        <button id="modalClose" class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="taskForm" class="space-y-4">
+        <input type="hidden" id="taskId" />
+        <div><label for="taskTitle" class="mb-1 block text-sm font-medium text-slate-700">标题</label><input id="taskTitle" type="text" required maxlength="120" class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 outline-none focus:border-brand-400 focus:bg-white focus:ring-2 focus:ring-brand-200" /></div>
+        <div><label for="taskDate" class="mb-1 block text-sm font-medium text-slate-700">日期</label><input id="taskDate" type="date" required class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 outline-none focus:border-brand-400 focus:bg-white focus:ring-2 focus:ring-brand-200" /></div>
+        <div><label for="taskDuration" class="mb-1 block text-sm font-medium text-slate-700">预计时长（分钟）</label><input id="taskDuration" type="number" min="5" max="1440" value="45" required class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 outline-none focus:border-brand-400 focus:bg-white focus:ring-2 focus:ring-brand-200" /></div>
+        <div><label for="taskCategory" class="mb-1 block text-sm font-medium text-slate-700">分类</label><select id="taskCategory" class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 outline-none focus:border-brand-400 focus:bg-white focus:ring-2 focus:ring-brand-200"><option value="课程">课程</option><option value="课程打卡">课程打卡</option><option value="阅读">阅读</option><option value="练习">练习</option><option value="项目">项目</option><option value="其他">其他</option></select></div>
+        <div class="flex items-center gap-2"><input id="taskCompleted" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600" /><label for="taskCompleted" class="text-sm text-slate-700">标记为已完成</label></div>
+        <div class="flex gap-3 pt-2"><button type="submit" class="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">保存</button><button id="modalCancel" type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">取消</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="pomoToastWrap" class="fixed bottom-6 left-1/2 z-[60] hidden w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 px-4" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    const TASK_KEY = 'study-plan-tasks-v1';
+    const COURSE_KEY = 'study-plan-courses-v1';
+    const POMO_KEY = 'study-plan-pomo-settings-v1';
+    const DAY_LABELS = ['周一','周二','周三','周四','周五','周六','周日'];
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => { const d=document.createElement('div'); d.textContent=String(s ?? ''); return d.innerHTML; };
+    const uid = () => 'id_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const mondayOf = (d) => { const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); const w=x.getDay(); x.setDate(x.getDate() + (w===0?-6:1-w)); return x; };
+    const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+    const courseRef = (weekStart, cid) => `course-checkin|${weekStart}|${cid}`;
+
+    let tasks = JSON.parse(localStorage.getItem(TASK_KEY) || '[]');
+    let courses = JSON.parse(localStorage.getItem(COURSE_KEY) || '[]').map(c => ({...c, checked: !!c.checked}));
+    let filter = 'all';
+    let calDate = new Date();
+    let selectedDate = fmtDate(new Date());
+    let weekMonday = mondayOf(new Date());
+    let chartD = null, chartB = null;
+    const saveTasks = () => localStorage.setItem(TASK_KEY, JSON.stringify(tasks));
+    const saveCourses = () => localStorage.setItem(COURSE_KEY, JSON.stringify(courses));
+    const parseRef = (ref) => { if(typeof ref!=='string'||!ref.startsWith('course-checkin|')) return null; const p=ref.split('|'); return {weekStart:p[1], courseId:p.slice(2).join('|')}; };
+    const courseDate = (weekStart, dayIndex) => { const [y,m,d]=weekStart.split('-').map(Number); return fmtDate(addDays(new Date(y,m-1,d), dayIndex)); };
+
+    function reconcileCourseTasks(){
+      const should = new Set();
+      courses.forEach(c => {
+        if (!c.checked) return;
+        const ref = courseRef(c.weekStart, c.id);
+        should.add(ref);
+        let t = tasks.find(x => x.courseCheckRef === ref);
+        if (!t) tasks.push({ id: uid(), title: `「${c.name}」课程打卡`, date: courseDate(c.weekStart,c.dayIndex), duration: 5, category: '课程打卡', completed: true, courseCheckRef: ref });
+        else { t.title=`「${c.name}」课程打卡`; t.date=courseDate(c.weekStart,c.dayIndex); t.category='课程打卡'; t.completed=true; }
+      });
+      tasks = tasks.filter(t => !t.courseCheckRef || should.has(t.courseCheckRef));
+      saveTasks();
+    }
+    reconcileCourseTasks();
+
+    function renderTaskList(){
+      let list = tasks.slice();
+      if (filter === 'pending') list = list.filter(t => !t.completed);
+      if (filter === 'done') list = list.filter(t => t.completed);
+      const onDay = list.filter(t => t.date === selectedDate);
+      list = filter === 'all' ? (onDay.length ? onDay : list) : onDay;
+      list.sort((a,b)=> a.date===b.date ? (a.completed===b.completed?0:(a.completed?1:-1)) : a.date.localeCompare(b.date));
+      $('taskCountBadge').textContent = `${list.length} 项`;
+      $('taskList').innerHTML = '';
+      $('emptyHint').classList.toggle('hidden', list.length !== 0);
+      list.forEach((t) => {
+        const isCheck = !!t.courseCheckRef;
+        const li = document.createElement('li');
+        li.className = `task-row flex items-start gap-3 rounded-xl border p-3 shadow-sm ${isCheck ? 'border-emerald-100/80 bg-emerald-50/40':'border-slate-100 bg-white/90'}`;
+        li.innerHTML = `<button class="toggle-done mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${t.completed?'border-emerald-300 bg-emerald-50 text-emerald-600':'border-slate-200 bg-slate-50 text-slate-400'}" data-id="${t.id}"><i class="fa-solid ${t.completed?'fa-check':'fa-circle'} text-sm"></i></button><div class="min-w-0 flex-1"><p class="font-medium text-slate-900 ${t.completed?'line-through opacity-60':''}">${esc(t.title)}</p><p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500"><span><i class="fa-regular fa-calendar mr-1"></i>${t.date}</span>${isCheck?'<span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-emerald-800"><i class="fa-solid fa-stamp text-[10px]"></i>已完成打卡</span>':`<span><i class="fa-regular fa-clock mr-1"></i>${t.duration} 分钟</span>`}<span class="rounded-md bg-slate-100 px-2 py-0.5">${esc(t.category||'其他')}</span></p></div><div class="flex shrink-0 gap-1">${isCheck?'':`<button class="btn-edit flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-brand-50 hover:text-brand-600" data-id="${t.id}"><i class="fa-solid fa-pen text-xs"></i></button>`}<button class="btn-del flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600" data-id="${t.id}"><i class="fa-solid fa-trash-can text-xs"></i></button></div>`;
+        $('taskList').appendChild(li);
+      });
+
+      $('taskList').querySelectorAll('.toggle-done').forEach(btn=>btn.onclick=()=> {
+        const t = tasks.find(x=>x.id===btn.dataset.id); if(!t) return;
+        t.completed = !t.completed;
+        if (t.courseCheckRef && !t.completed) { const p=parseRef(t.courseCheckRef); const c=p?courses.find(x=>x.id===p.courseId&&x.weekStart===p.weekStart):null; if(c){c.checked=false;c.checkedAt=undefined;saveCourses();} }
+        saveTasks(); syncUI(); renderCourseWeek();
+      });
+      $('taskList').querySelectorAll('.btn-edit').forEach(btn=>btn.onclick=()=>openModal(tasks.find(x=>x.id===btn.dataset.id)));
+      $('taskList').querySelectorAll('.btn-del').forEach(btn=>btn.onclick=()=> {
+        const doomed = tasks.find(x=>x.id===btn.dataset.id); if(!doomed) return;
+        if (!confirm('确定删除该任务？')) return;
+        if (doomed.courseCheckRef) { const p=parseRef(doomed.courseCheckRef); const c=p?courses.find(x=>x.id===p.courseId&&x.weekStart===p.weekStart):null; if(c){c.checked=false;c.checkedAt=undefined;saveCourses();} }
+        tasks = tasks.filter(x=>x.id!==doomed.id); saveTasks(); syncUI(); renderCourseWeek();
+      });
+    }
+
+    function renderCalendar(){
+      const y=calDate.getFullYear(), m=calDate.getMonth();
+      $('calTitle').textContent = `${y} 年 ${m+1} 月`;
+      const first = new Date(y,m,1), startPad = first.getDay(), last = new Date(y,m+1,0).getDate();
+      $('calendarGrid').innerHTML='';
+      for(let i=0;i<startPad;i++){ const d=document.createElement('div'); d.className='min-h-[72px] rounded-lg bg-slate-50/50 sm:min-h-[88px]'; $('calendarGrid').appendChild(d); }
+      const today=fmtDate(new Date());
+      for(let d=1; d<=last; d++){
+        const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dayTasks=tasks.filter(t=>t.date===key), isSel=key===selectedDate, isToday=key===today;
+        const cell=document.createElement('button');
+        cell.className='relative flex min-h-[72px] flex-col rounded-xl border p-1.5 text-left sm:min-h-[88px] sm:p-2 '+(isSel?'border-brand-400 bg-brand-50 ring-2 ring-brand-200':'border-slate-100 bg-white hover:border-brand-200 hover:bg-brand-50/40')+(isToday&&!isSel?' ring-1 ring-brand-300/60':'');
+        const dots=dayTasks.slice(0,3).map(t=>`<span class="truncate rounded px-1 py-0.5 text-[10px] leading-tight sm:text-xs ${t.completed?'bg-emerald-100 text-emerald-800':'bg-brand-100 text-brand-800'}">${esc(t.title)}</span>`).join('');
+        cell.innerHTML=`<span class="text-xs font-semibold ${isToday?'text-brand-600':'text-slate-700'} sm:text-sm">${d}</span><div class="mt-1 flex flex-1 flex-col gap-0.5 overflow-hidden">${dots}${dayTasks.length>3?`<span class="text-[10px] text-slate-400">+${dayTasks.length-3}</span>`:''}</div>`;
+        cell.onclick=()=>{ selectedDate=key; syncUI(); };
+        $('calendarGrid').appendChild(cell);
+      }
+      const onDay = tasks.filter(t=>t.date===selectedDate), p=onDay.filter(t=>!t.completed).length, d=onDay.filter(t=>t.completed).length;
+      $('selectedDateHint').innerHTML = `<strong class="text-slate-800">${selectedDate}</strong>：当日 ${onDay.length} 项（待完成 ${p}，已完成 ${d}）。`;
+    }
+
+    function renderCharts(){
+      const total=tasks.length, done=tasks.filter(t=>t.completed).length, pending=total-done;
+      if(chartD) chartD.destroy(); if(chartB) chartB.destroy();
+      chartD = new Chart($('chartDoughnut'),{type:'doughnut',data:{labels:['已完成','待完成'],datasets:[{data:total?[done,pending]:[0,1],backgroundColor:['rgba(16,185,129,.85)','rgba(14,165,233,.75)'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom'}}}});
+      const labels=[], values=[]; const now=new Date();
+      for(let i=6;i>=0;i--){ const d=addDays(now,-i), key=fmtDate(d); labels.push(`${d.getMonth()+1}/${d.getDate()}`); values.push(tasks.filter(t=>t.date===key).reduce((s,t)=>s+(Number(t.duration)||0),0)); }
+      chartB = new Chart($('chartBar'),{type:'bar',data:{labels,datasets:[{label:'分钟',data:values,backgroundColor:'rgba(14,165,233,.65)',borderRadius:8,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,grid:{color:'rgba(148,163,184,.2)'}},x:{grid:{display:false}}},plugins:{legend:{display:false}}}});
+    }
+
+    const weekLabel = (mon) => { const sun=addDays(mon,6); return `${mon.getFullYear()} 年 ${mon.getMonth()+1} 月 ${mon.getDate()} 日 - ${sun.getMonth()+1} 月 ${sun.getDate()} 日`; };
+    function renderCourseWeek(){
+      $('courseWeekLabel').textContent = weekLabel(weekMonday);
+      const weekKey = fmtDate(weekMonday);
+      $('courseWeekGrid').innerHTML='';
+      for(let d=0; d<7; d++){
+        const list = courses.filter(c=>c.weekStart===weekKey && c.dayIndex===d).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+        const col=document.createElement('div');
+        col.className='flex min-h-[200px] flex-col rounded-xl border border-violet-100/80 bg-gradient-to-b from-white/95 to-violet-50/30 p-3 shadow-sm';
+        col.innerHTML=`<div class="mb-2 border-b border-violet-100 pb-2 text-center"><span class="text-xs font-semibold uppercase tracking-wide text-violet-600">${DAY_LABELS[d]}</span></div><div class="course-day-list mb-2 flex-1 overflow-y-auto">${list.map(c=>`<div class="course-card mb-2 rounded-lg border p-2.5 shadow-sm ${c.checked?'border-emerald-200 bg-emerald-50/90':'border-slate-100 bg-white/95'}"><div class="flex items-start justify-between gap-2"><p class="text-sm font-semibold leading-snug ${c.checked?'text-emerald-900':'text-slate-900'}">${esc(c.name)}</p><button class="course-checkin shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold sm:text-xs ${c.checked?'bg-emerald-600 text-white':'bg-violet-100 text-violet-800'}" data-id="${c.id}"><i class="fa-solid ${c.checked?'fa-check':'fa-stamp'} mr-0.5"></i>${c.checked?'已打卡':'打卡'}</button></div>${c.checked&&c.checkedAt?`<span class="mt-1 block text-[10px] text-emerald-600/90">已于 ${new Date(c.checkedAt).getMonth()+1} 月 ${new Date(c.checkedAt).getDate()} 日 ${String(new Date(c.checkedAt).getHours()).padStart(2,'0')}:${String(new Date(c.checkedAt).getMinutes()).padStart(2,'0')} 打卡</span>`:''}<div class="mt-2 flex flex-wrap items-center gap-2">${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"><i class="fa-solid fa-link"></i>打开链接</a>`:'<span class="text-xs text-slate-400">无链接</span>'}<button class="course-del ml-auto flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600" data-id="${c.id}"><i class="fa-solid fa-trash-can text-xs"></i></button></div></div>`).join('') || '<p class="py-4 text-center text-xs text-slate-400">暂无课程</p>'}</div><form class="course-add-form mt-auto space-y-2 border-t border-violet-100 pt-2"><input name="name" required maxlength="80" placeholder="课程名称" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-violet-400 focus:ring-1 focus:ring-violet-200" /><input name="url" maxlength="500" placeholder="课程链接（选填）" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-violet-400 focus:ring-1 focus:ring-violet-200" /><button class="w-full rounded-lg bg-violet-600 py-1.5 text-xs font-semibold text-white hover:bg-violet-700"><i class="fa-solid fa-plus mr-1"></i>添加</button></form>`;
+        $('courseWeekGrid').appendChild(col);
+
+        col.querySelector('.course-add-form').onsubmit=(ev)=>{ ev.preventDefault(); const f=ev.target; const name=f.name.value.trim(); if(!name) return; let url=f.url.value.trim(); if(url&&!/^https?:\/\//i.test(url)) url='https://'+url; try{ if(url) new URL(url);}catch{ alert('链接格式无效，请检查网址。'); return; } courses.push({id:uid(),weekStart:weekKey,dayIndex:d,name,url,checked:false}); saveCourses(); f.reset(); renderCourseWeek(); };
+        col.querySelectorAll('.course-checkin').forEach(btn=>btn.onclick=()=> {
+          const c=courses.find(x=>x.id===btn.dataset.id); if(!c) return;
+          const ref=courseRef(c.weekStart,c.id);
+          if(c.checked){ c.checked=false; c.checkedAt=undefined; tasks=tasks.filter(t=>t.courseCheckRef!==ref); }
+          else { c.checked=true; c.checkedAt=new Date().toISOString(); let t=tasks.find(x=>x.courseCheckRef===ref); if(!t) tasks.push({id:uid(),title:`「${c.name}」课程打卡`,date:courseDate(c.weekStart,c.dayIndex),duration:5,category:'课程打卡',completed:true,courseCheckRef:ref}); else {t.completed=true;t.title=`「${c.name}」课程打卡`;t.date=courseDate(c.weekStart,c.dayIndex);t.category='课程打卡';} }
+          saveCourses(); saveTasks(); renderCourseWeek(); syncUI();
+        });
+        col.querySelectorAll('.course-del').forEach(btn=>btn.onclick=()=> {
+          const c=courses.find(x=>x.id===btn.dataset.id); if(!c) return;
+          if(!confirm('确定删除该课程？')) return;
+          tasks=tasks.filter(t=>t.courseCheckRef!==courseRef(c.weekStart,c.id));
+          courses=courses.filter(x=>x.id!==c.id);
+          saveCourses(); saveTasks(); renderCourseWeek(); syncUI();
+        });
+      }
+    }
+
+    function openModal(task){
+      if(task && task.courseCheckRef) return;
+      $('modalBackdrop').classList.remove('hidden'); $('modalBackdrop').classList.add('flex');
+      requestAnimationFrame(()=>{ $('modalBackdrop').classList.remove('opacity-0'); $('modalPanel').classList.remove('scale-95'); });
+      if(task){ $('modalTitle').textContent='编辑任务'; $('taskId').value=task.id; $('taskTitle').value=task.title; $('taskDate').value=task.date; $('taskDuration').value=task.duration; $('taskCategory').value=task.category||'其他'; $('taskCompleted').checked=!!task.completed; }
+      else { $('modalTitle').textContent='新建任务'; $('taskId').value=''; $('taskTitle').value=''; $('taskDate').value=selectedDate; $('taskDuration').value=45; $('taskCategory').value='课程'; $('taskCompleted').checked=false; }
+      $('taskTitle').focus();
+    }
+    const closeModal = () => { $('modalBackdrop').classList.add('opacity-0'); $('modalPanel').classList.add('scale-95'); setTimeout(()=>{ $('modalBackdrop').classList.add('hidden'); $('modalBackdrop').classList.remove('flex'); },240); };
+    const syncUI = () => { renderTaskList(); renderCalendar(); renderCharts(); };
+
+    document.querySelectorAll('.filter-btn').forEach(btn=>btn.onclick=()=>{ filter=btn.dataset.filter; document.querySelectorAll('.filter-btn').forEach(x=>{x.classList.remove('bg-brand-600','text-white');x.classList.add('bg-slate-100','text-slate-600');}); btn.classList.add('bg-brand-600','text-white'); btn.classList.remove('bg-slate-100','text-slate-600'); syncUI(); });
+    $('calPrev').onclick=()=>{ calDate=new Date(calDate.getFullYear(),calDate.getMonth()-1,1); renderCalendar(); };
+    $('calNext').onclick=()=>{ calDate=new Date(calDate.getFullYear(),calDate.getMonth()+1,1); renderCalendar(); };
+    $('calToday').onclick=()=>{ calDate=new Date(); selectedDate=fmtDate(new Date()); syncUI(); };
+    $('courseWeekPrev').onclick=()=>{ weekMonday=addDays(weekMonday,-7); renderCourseWeek(); };
+    $('courseWeekNext').onclick=()=>{ weekMonday=addDays(weekMonday,7); renderCourseWeek(); };
+    $('courseWeekThis').onclick=()=>{ weekMonday=mondayOf(new Date()); renderCourseWeek(); };
+    $('btnOpenModal').onclick=()=>openModal(null);
+    $('modalClose').onclick=closeModal; $('modalCancel').onclick=closeModal;
+    $('modalBackdrop').onclick=(e)=>{ if(e.target===$('modalBackdrop')) closeModal(); };
+    document.addEventListener('keydown',(e)=>{ if(e.key==='Escape' && !$('modalBackdrop').classList.contains('hidden')) closeModal(); });
+    $('taskForm').onsubmit=(e)=> {
+      e.preventDefault();
+      const id=$('taskId').value, prev=id?tasks.find(x=>x.id===id):null;
+      const payload={ id:id||uid(), title:$('taskTitle').value.trim(), date:$('taskDate').value, duration:Math.max(5,Math.min(1440,Number($('taskDuration').value)||45)), category:$('taskCategory').value, completed:$('taskCompleted').checked };
+      if(prev && prev.courseCheckRef) payload.courseCheckRef=prev.courseCheckRef;
+      if(!payload.title) return;
+      if(id){ const idx=tasks.findIndex(x=>x.id===id); if(idx>=0) tasks[idx]=payload; } else tasks.push(payload);
+      saveTasks(); selectedDate=payload.date; closeModal(); syncUI();
+    };
+
+    (() => {
+      const C = 2*Math.PI*52, baseTitle=document.title, modeLabels={work:'专注',short:'短休',long:'长休'};
+      let mode='work', running=false, endAt=null, total=25*60, remain=25*60, timer=null;
+      const ring=$('pomoProgress'), display=$('pomoDisplay'), modeLabel=$('pomoModeLabel'), toggle=$('pomoToggle'), icon=$('pomoToggleIcon'), txt=$('pomoToggleText');
+      const inpW=$('pomoWorkMin'), inpS=$('pomoShortMin'), inpL=$('pomoLongMin');
+      const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
+      const mins=()=>({work:clamp(parseInt(inpW.value||'25',10),1,180),short:clamp(parseInt(inpS.value||'5',10),1,60),long:clamp(parseInt(inpL.value||'15',10),1,60)});
+      const sec=(m)=>mins()[m]*60;
+      const save=()=>localStorage.setItem(POMO_KEY, JSON.stringify(mins()));
+      const load=()=>{try{const o=JSON.parse(localStorage.getItem(POMO_KEY)||'{}'); if(o.work)inpW.value=o.work; if(o.short)inpS.value=o.short; if(o.long)inpL.value=o.long;}catch{}};
+      const rem=()=>running?Math.max(0,Math.ceil((endAt-Date.now())/1000)):remain;
+      const setBtns=()=>{ document.querySelectorAll('.pomo-mode-btn').forEach(b=>{const on=b.dataset.pomoMode===mode; b.className='pomo-mode-btn rounded-xl px-4 py-2 text-sm transition '+(on?(mode==='work'?'bg-brand-600 text-white font-semibold':mode==='short'?'bg-amber-500 text-white font-semibold':'bg-violet-600 text-white font-semibold'):'bg-slate-100 text-slate-700 font-medium hover:bg-slate-200'); b.disabled=running; b.classList.toggle('opacity-50',running); }); };
+      const draw=()=>{ const r=rem(); display.textContent=`${String(Math.floor(r/60)).padStart(2,'0')}:${String(r%60).padStart(2,'0')}`; ring.style.strokeDashoffset=String(C*(1-r/Math.max(total,1))); if(running) document.title=`${display.textContent} · ${baseTitle}`; };
+      const state=()=>{ if(running){txt.textContent='暂停'; icon.className='fa-solid fa-pause'; toggle.className='inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-600';} else {txt.textContent=remain<total&&remain>0?'继续':'开始'; icon.className='fa-solid fa-play'; toggle.className='inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700';} modeLabel.textContent=modeLabels[mode]; setBtns(); };
+      const toast=(html)=>{const w=$('pomoToastWrap'); w.innerHTML=`<div class="rounded-2xl border border-emerald-200/80 bg-white/95 px-4 py-3 text-center text-sm font-medium text-slate-800 shadow-lg backdrop-blur-sm">${html}</div>`; w.classList.remove('hidden'); setTimeout(()=>{w.classList.add('hidden'); w.innerHTML='';},4200);};
+      const done=()=>{clearInterval(timer); timer=null; running=false; endAt=null; document.title=baseTitle; total=sec(mode); remain=total; draw(); state(); toast(mode==='work'?'<i class="fa-solid fa-seedling mr-2 text-emerald-500"></i>专注完成，起来活动一下。':mode==='short'?'<i class="fa-solid fa-mug-hot mr-2 text-amber-500"></i>短休结束。':'<i class="fa-solid fa-bolt mr-2 text-violet-500"></i>长休结束，继续加油。');};
+      load(); total=sec(mode); remain=total; draw(); state();
+      document.querySelectorAll('.pomo-mode-btn').forEach(b=>b.onclick=()=>{ if(running) return; mode=b.dataset.pomoMode; save(); total=sec(mode); remain=total; draw(); state(); });
+      toggle.onclick=()=>{ if(running){remain=rem(); running=false; endAt=null; clearInterval(timer); timer=null; document.title=baseTitle; draw(); state(); return;} if(remain<=0){total=sec(mode); remain=total;} endAt=Date.now()+remain*1000; running=true; timer=setInterval(()=>{draw(); if(rem()<=0) done();},250); draw(); state(); };
+      $('pomoReset').onclick=()=>{ if(timer){clearInterval(timer); timer=null;} running=false; endAt=null; total=sec(mode); remain=total; document.title=baseTitle; draw(); state(); };
+      [inpW,inpS,inpL].forEach(i=>i.onchange=()=>{save(); if(!running){ total=sec(mode); remain=total; draw(); state(); }});
+      document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&running) draw(); });
+    })();
+
+    syncUI();
+    renderCourseWeek();
+  })();
+  </script>
+</body>
+</html>
